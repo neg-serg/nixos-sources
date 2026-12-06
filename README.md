@@ -22,7 +22,6 @@ fixed-output fetch instead of silently changing a build input.
 | `malw-hosts.txt` | nixos-config, `just unbound-hosts` | snapshot of the malware/telemetry blocklist `hosts/trantor/unbound-hosts.nix` is generated from |
 | `malw-hosts-allow.txt` | same | the allow list subtracted from that snapshot |
 | `lsfg-vk-2.0.0-rc1.tar` | nixos-pkgs, `packages/lsfg-vk` | `builds.lsfg-vk.dev` is unreachable here: the direct pack download hangs and cgit snapshots are disabled |
-| `mprime-31.04b02.source.zip` | nixos-pkgs, `overlays/migrated.nix` | the mersenne.org download host is region-blocked |
 | `sc_faust.zip` | nixos-music, `pkgs/sc-faust` | GitHub release downloads are unreliable from this host and the flake has to stay pure; a 35 MB archive carrying the 119 MB statically linked `.so` |
 | `vst2sdk-3.6.10.zip` | nixos-music, `pkgs/vstplugin` | Steinberg VST2 SDK; the archive.org copy is region-blocked |
 
