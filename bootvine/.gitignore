@@ -1,0 +1,5 @@
+target
+result*
+/recordings/
+/.nix-built-paths/
+.direnv/

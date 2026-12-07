@@ -28,3 +28,34 @@ fixed-output fetch instead of silently changing a build input.
 To add an asset: upload it to the `v1` release, pin `url` and `hash` in the
 consumer's recipe, then add the row here. To remove one, start from the
 consumers — a row is dead only once no repository pins it any more.
+
+## Mirrored sources
+
+The two directories below are the exception to the rule above: they are tracked
+files, because nixos-config consumes them as flake inputs and needs a git
+repository, not a tarball. Both upstreams live on `codeberg.org`, which answers
+HTTP 503 from the build region for hours at a time, so a pin that follows
+upstream directly breaks every evaluation without warning.
+
+| directory | upstream | license | revision here |
+| --- | --- | --- | --- |
+| `bootvine/` | https://codeberg.org/wvhulle/bootvine | GPL-3.0 | `c3011df` |
+| `nix-maid/` | https://codeberg.org/viperML/nix-maid | MIT | `d104b74` |
+
+nixos-config pins both as `git+https://github.com/neg-serg/nixos-sources` with
+`dir = "<directory>"`, so a commit here is what moves the pin:
+`tack update bootvine nix-maid`. The trees are verbatim copies — do not edit
+them here, or the copy stops being a mirror.
+
+Sync one of them (Codeberg being up is the precondition; the copies carry no
+upstream history, so a mirror clone is not an option):
+
+```bash
+git clone --depth 1 https://codeberg.org/viperML/nix-maid /tmp/nix-maid
+rsync -a --delete --exclude .git /tmp/nix-maid/ nix-maid/
+git add -A nix-maid && git commit -m 'sync nix-maid to <short-rev>'
+```
+
+Then update the revision in the table. `git subtree pull --squash
+--prefix=<directory> <codeberg-url> main` does the same thing in one step if a
+subtree merge point is created once with `git subtree add`.

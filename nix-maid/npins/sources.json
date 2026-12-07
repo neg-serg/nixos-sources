@@ -1,0 +1,19 @@
+{
+  "pins": {
+    "kconfig-declarative": {
+      "type": "Git",
+      "repository": {
+        "type": "Forgejo",
+        "server": "https://codeberg.org/",
+        "owner": "viperML",
+        "repo": "kconfig-declarative"
+      },
+      "branch": "main",
+      "submodules": false,
+      "revision": "d936b450b065cbc15c3db5efc37cec527bce655e",
+      "url": "https://codeberg.org/viperML/kconfig-declarative/archive/d936b450b065cbc15c3db5efc37cec527bce655e.tar.gz",
+      "hash": "sha256-mLrvQ7oNcueBVmNcot+aKwOYLDhvQQt8idUvr1fZOP4="
+    }
+  },
+  "version": 8
+}

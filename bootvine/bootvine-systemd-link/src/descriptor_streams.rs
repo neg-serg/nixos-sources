@@ -1,0 +1,105 @@
+use std::{
+    fs,
+    future::{Future, ready},
+    io, iter,
+    os::fd::{AsRawFd, OwnedFd, RawFd},
+};
+
+use futures::{FutureExt, Stream, StreamExt, stream};
+use rustix::{
+    fs::inotify::{self, CreateFlags, WatchFlags},
+    io::{Errno, read},
+};
+use tokio::io::Interest;
+
+use crate::stable_descriptor_registration::{StableDescriptor, register_descriptor};
+
+const INOTIFY_BUFFER: usize = 4096;
+
+pub(crate) struct DirectoryWatch {
+    inotify: OwnedFd,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DirectoryChange {
+    Changed,
+    Unchanged,
+}
+
+impl DirectoryWatch {
+    pub(crate) fn open(directory: &str) -> io::Result<Self> {
+        fs::create_dir_all(directory)?;
+        let inotify = inotify::init(CreateFlags::CLOEXEC | CreateFlags::NONBLOCK)?;
+        inotify::add_watch(
+            &inotify,
+            directory,
+            WatchFlags::CREATE
+                | WatchFlags::CLOSE_WRITE
+                | WatchFlags::MOVED_TO
+                | WatchFlags::MOVED_FROM
+                | WatchFlags::DELETE
+                | WatchFlags::ONLYDIR,
+        )?;
+        Ok(Self { inotify })
+    }
+
+    #[must_use]
+    pub(crate) fn changed(&self) -> DirectoryChange {
+        let mut events = [0_u8; INOTIFY_BUFFER];
+        let drained_reads = iter::from_fn(|| match read(&self.inotify, &mut events) {
+            Ok(0) | Err(Errno::AGAIN) => None,
+            Ok(read_bytes) => Some(read_bytes),
+            Err(error) => panic!("reading inotify events failed: {error}"),
+        })
+        .count();
+        if drained_reads > 0 {
+            DirectoryChange::Changed
+        } else {
+            DirectoryChange::Unchanged
+        }
+    }
+}
+
+impl AsRawFd for DirectoryWatch {
+    fn as_raw_fd(&self) -> RawFd {
+        self.inotify.as_raw_fd()
+    }
+}
+
+pub(crate) struct CarriedItem<Item, State> {
+    pub(crate) item: Item,
+    pub(crate) state: State,
+}
+
+pub(crate) fn unfold_carrying<State, Item, Next, Pending>(
+    initial: State,
+    mut next: Next,
+) -> impl Stream<Item = Item>
+where
+    Next: FnMut(State) -> Pending,
+    Pending: Future<Output = Option<CarriedItem<Item, State>>>,
+{
+    stream::unfold(initial, move |state| {
+        next(state).map(|carried| carried.map(|carried| (carried.item, carried.state)))
+    })
+}
+
+pub(crate) fn items_when_readable<Source: StableDescriptor, Item>(
+    source: Source,
+    read: impl Fn(&Source) -> Item,
+) -> io::Result<impl Stream<Item = Item>> {
+    let readiness = register_descriptor(source, Interest::READABLE)?;
+    Ok(stream::poll_fn(move |context| {
+        readiness.poll_read_ready(context).map(|ready| {
+            let mut guard = ready.expect("the runtime keeps polling a registered descriptor");
+            guard.clear_ready();
+            Some(read(readiness.get_ref()))
+        })
+    }))
+}
+
+pub(crate) fn directory_changes(watch: DirectoryWatch) -> io::Result<impl Stream<Item = ()>> {
+    Ok(items_when_readable(watch, DirectoryWatch::changed)?
+        .filter(|change| ready(*change == DirectoryChange::Changed))
+        .map(drop))
+}

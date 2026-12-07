@@ -1,0 +1,10 @@
+*result*
+*profile*
+/.direnv
+__pycache__
+*.qcow2
+.mypy_cache
+.cache
+build
+compile_commands.json
+.nixos-test-history

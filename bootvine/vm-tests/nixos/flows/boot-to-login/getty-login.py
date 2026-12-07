@@ -1,0 +1,31 @@
+recording = ScreenRecording(machine)
+machine.start()
+recording.start()
+
+wait_for_screen("Initrd", "Slow hardware probe")
+assert_bootvine_in_front()
+release_unit("initrd-hardware-probe")
+machine.switch_root()
+
+wait_for_screen("Stage 2", "slow-warm-up")
+assert_bootvine_in_front()
+assert_text_visible(font_has_512_glyphs=True)
+
+wait_for_unit_state("bootvine", "inactive", timeout_seconds=60)
+journal = bootvine_journal()
+print(journal)
+assert "handing the console over" in journal, "never handed the console over"
+assert foreground_terminal() != f"tty{BOOTVINE_TERMINAL}", "bootvine kept the console without a display manager"
+machine.wait_until_tty_matches("1", "login: ")
+print(machine.succeed("bootvine health"))
+
+terminal_before_shutdown = foreground_terminal()
+wipe_terminal(terminal_before_shutdown)
+machine.succeed("systemctl poweroff --no-block")
+wait_for_unit_state("sample-database", "deactivating", timeout_seconds=60)
+wait_for_screen("Shutdown", "sample-database")
+assert_bootvine_in_front()
+assert_no_shutdown_status_on(terminal_before_shutdown)
+release_unit("sample-database")
+machine.wait_for_shutdown()
+recording.stop()
